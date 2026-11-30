@@ -3,7 +3,7 @@
 html, body { margin: 0; min-height: 100%; overscroll-behavior: none; background: #071226; color: #edf5ff; }
 button, input { font: inherit; }
 button { touch-action: none; user-select: none; }
-#app { min-height: 100dvh; display: grid; grid-template-rows: auto auto minmax(220px, 1fr) auto auto; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+#app { min-height: 100dvh; display: grid; grid-template-rows: auto auto minmax(296px, 1fr) auto auto; gap: 8px; padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 header div:first-child { display: grid; }
 header small { color: #78b7ff; letter-spacing: .11em; font-size: 10px; }
@@ -14,8 +14,8 @@ header strong { font-size: 17px; }
 #status[data-state="offline"] i { background: #ef6666; }
 .notice { border: 1px solid rgba(244,191,75,.45); border-radius: 10px; padding: 9px 11px; background: rgba(93,65,10,.36); color: #ffe7a7; font-size: 13px; }
 .notice[hidden] { display: none; }
-.video-shell { position: relative; min-height: 220px; overflow: hidden; border: 1px solid #324e76; border-radius: 13px; background: #02050b; }
-#game-video { width: 100%; height: 100%; min-height: 220px; display: block; object-fit: contain; touch-action: none; }
+.video-shell { position: relative; min-height: 296px; overflow: hidden; border: 1px solid #324e76; border-radius: 13px; background: #02050b; }
+#game-video { width: 100%; height: 100%; min-height: 296px; display: block; object-fit: contain; touch-action: none; }
 #latency, #fullscreen { position: absolute; top: 8px; border-radius: 8px; color: #e9f2ff; background: rgba(2,8,18,.72); backdrop-filter: blur(5px); }
 #latency { left: 8px; padding: 6px 8px; font-size: 12px; }
 #fullscreen { right: 8px; padding: 6px 9px; border: 1px solid rgba(255,255,255,.2); }
@@ -39,6 +39,7 @@ header strong { font-size: 17px; }
 @media (orientation: landscape) and (max-height: 650px) {
   #app { grid-template-columns: minmax(0, 1fr) 310px; grid-template-rows: auto auto minmax(0, 1fr); }
   header, .notice { grid-column: 1 / -1; }
+  .video-shell, #game-video { min-height: 0; }
   .video-shell { grid-row: 3; grid-column: 1; }
   .controls { grid-row: 3; grid-column: 2; min-height: 0; grid-template: minmax(0, 1fr) auto / 1fr; }
   .interact { min-height: 44px; }
