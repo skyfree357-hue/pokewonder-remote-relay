@@ -4,9 +4,6 @@
   const P = globalThis.PWHDRemoteProtocol;
   const I = globalThis.PWHDMobileIdentity;
   const publicId = decodeURIComponent(location.pathname.split('/').filter(Boolean).pop() || '');
-  const params = new URLSearchParams(location.hash.slice(1));
-  const pairSecret = params.get('pair');
-  const pairExpiresAt = Number(params.get('expires')) || 0;
   const status = document.querySelector('#status');
   const notice = document.querySelector('#notice');
   const video = document.querySelector('#game-video');
@@ -25,9 +22,26 @@
   let reconnectTimer = null;
   let pairRetryTimer = null;
   let pendingPairRequest = null;
-  let pairingMode = Boolean(pairSecret && Date.now() <= pairExpiresAt);
+  let pairSecret = '';
+  let pairExpiresAt = 0;
+  let pairingMode = false;
+  let hiddenAt = 0;
+  let wakeTimer = null;
   let installPrompt = null;
   let videoGesture = null;
+
+  function readPairingIntent() {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const nextSecret = params.get('pair') || '';
+    const nextExpiresAt = Number(params.get('expires')) || 0;
+    if (!nextSecret || Date.now() > nextExpiresAt) return false;
+    pairSecret = nextSecret;
+    pairExpiresAt = nextExpiresAt;
+    pairingMode = true;
+    pendingPairRequest = null;
+    clearTimeout(pairRetryTimer);
+    return true;
+  }
 
   function setStatus(state, label) {
     status.dataset.state = state;
@@ -173,6 +187,7 @@
     });
     peer.addEventListener('track', event => {
       video.srcObject = event.streams[0] || new MediaStream([event.track]);
+      video.play().catch(() => {});
       setStatus('online', '手機正在控制');
     });
     peer.addEventListener('datachannel', event => {
@@ -275,21 +290,61 @@
 
   function connect() {
     clearTimeout(reconnectTimer);
+    clearInterval(pingTimer);
     const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    socket = new WebSocket(`${scheme}//${location.host}/ws`);
-    socket.addEventListener('open', () => {
+    const current = new WebSocket(`${scheme}//${location.host}/ws`);
+    socket = current;
+    current.addEventListener('open', () => {
+      if (socket !== current) return;
       send({ type: 'register-phone' });
       clearInterval(pingTimer);
       pingTimer = setInterval(() => send({ type: 'ping', sentAt: Date.now() }), 15000);
     });
-    socket.addEventListener('message', event => handleMessage(event).catch(error => showNotice(error.message)));
-    socket.addEventListener('close', () => {
+    current.addEventListener('message', event => {
+      if (socket !== current) return;
+      handleMessage(event).catch(error => showNotice(error.message));
+    });
+    current.addEventListener('close', () => {
+      if (socket !== current) return;
+      socket = null;
       clearInterval(pingTimer);
       closePeer();
       setStatus('offline', '重新連線中');
       reconnectTimer = setTimeout(connect, 2000);
     });
-    socket.addEventListener('error', () => showNotice('無法連上遠端服務。'));
+    current.addEventListener('error', () => {
+      if (socket === current) showNotice('無法連上遠端服務。');
+    });
+  }
+
+  function restartConnection(label = '正在重新取得畫面') {
+    clearTimeout(reconnectTimer);
+    clearTimeout(pairRetryTimer);
+    clearInterval(pingTimer);
+    releaseAll();
+    send({ type: 'phone-left' });
+    const previous = socket;
+    socket = null;
+    try { previous?.close(); } catch { /* ignore */ }
+    closePeer();
+    session = null;
+    pendingCandidates = [];
+    setStatus('connecting', label);
+    showNotice('', false);
+    connect();
+  }
+
+  function recoverAfterWake() {
+    clearTimeout(wakeTimer);
+    wakeTimer = setTimeout(() => restartConnection('正在恢復畫面'), 120);
+  }
+
+  function beginFreshPairing() {
+    if (!readPairingIntent()) return;
+    binding = null;
+    session = null;
+    closePeer();
+    restartConnection('正在送出配對申請');
   }
 
   document.querySelectorAll('[data-code]').forEach(button => {
@@ -344,7 +399,20 @@
   document.querySelector('#reload-game').addEventListener('click', () => sendCommand({ kind: 'reload' }));
   document.querySelector('#restart-stream').addEventListener('click', () => sendCommand({ kind: 'restart-stream' }));
   document.querySelector('#fullscreen').addEventListener('click', () => document.querySelector('#video-shell').requestFullscreen?.());
-  document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      hiddenAt = Date.now();
+      releaseAll();
+      return;
+    }
+    if (hiddenAt && Date.now() - hiddenAt >= 700) recoverAfterWake();
+    hiddenAt = 0;
+  });
+  addEventListener('pageshow', event => {
+    if (event.persisted || (session?.authorized && !video.srcObject)) recoverAfterWake();
+  });
+  addEventListener('online', recoverAfterWake);
+  addEventListener('hashchange', beginFreshPairing);
   addEventListener('pagehide', () => { releaseAll(); send({ type: 'phone-left' }); });
   addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
@@ -363,6 +431,7 @@
       showNotice('這不是有效的專屬網址。');
       return;
     }
+    readPairingIntent();
     await prepareIdentity();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     connect();
