@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071226">
   <title>Pokémon Wonderful 遠端控制</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="/app.css?v=20261130-1">
+  <link rel="stylesheet" href="/app.css?v=20261130-2">
 </head>
 <body>
   <main id="app">
@@ -17,26 +17,32 @@
     <section id="notice" class="notice">遠端服務尚未啟用，或家中電腦目前離線。</section>
     <section id="video-shell" class="video-shell">
       <video id="game-video" autoplay playsinline muted></video>
-      <div id="latency">— ms</div>
-      <button id="fullscreen" type="button">全螢幕</button>
-    </section>
-    <section class="controls" aria-label="移動控制">
-      <div class="dpad">
-        <button data-code="ArrowUp" aria-label="上">▲</button>
-        <button data-code="ArrowLeft" aria-label="左">◀</button>
-        <button data-code="ArrowDown" aria-label="下">▼</button>
-        <button data-code="ArrowRight" aria-label="右">▶</button>
+      <div class="top-controls">
+        <div id="latency">— ms</div>
+        <button id="zoom-view" type="button">縮放 2×</button>
+        <button id="pan-view" type="button">移動畫面</button>
+        <button id="text-toggle" type="button">文字</button>
+        <button id="restart-stream" type="button">重連</button>
+        <button id="fullscreen" type="button">全螢幕</button>
       </div>
-      <button class="interact" data-code="Space" aria-label="空白鍵或對話">空白／對話</button>
+      <div class="controls" aria-label="移動控制">
+        <div class="dpad">
+          <button data-code="ArrowUp" aria-label="上">▲</button>
+          <button data-code="ArrowLeft" aria-label="左">◀</button>
+          <button data-code="ArrowDown" aria-label="下">▼</button>
+          <button data-code="ArrowRight" aria-label="右">▶</button>
+        </div>
+        <button class="interact" data-code="Space" aria-label="空白鍵或對話">對話</button>
+      </div>
     </section>
-    <section class="tools">
-      <form id="text-form"><input id="text-input" maxlength="280" autocomplete="off" placeholder="聊天／搜尋／一般文字輸入"><button>送出</button></form>
-      <small>直接觸控畫面：輕點＝滑鼠左鍵，拖曳＝滑鼠拖曳。</small>
-      <div><button id="addon-settings" type="button">外掛設定</button><button id="reload-game" type="button">重新整理遊戲</button><button id="restart-stream" type="button">重建串流</button><button id="install-pwa" type="button" hidden>加到主畫面</button></div>
+    <section id="text-panel" class="text-panel" hidden>
+      <div class="sheet-title"><strong>文字輸入</strong><button id="close-text" type="button">關閉</button></div>
+      <form id="text-form"><input id="text-input" maxlength="280" autocomplete="off" placeholder="聊天／搜尋／帳號密碼／一般文字"><button>送出</button></form>
+      <div class="sheet-actions"><button id="addon-settings" type="button">外掛設定</button><button id="reload-game" type="button">重新整理遊戲</button><button id="install-pwa" type="button" hidden>加到主畫面</button></div>
     </section>
   </main>
-  <script src="/shared/protocol.js?v=20261130-1"></script>
-  <script src="/identity.js?v=20261130-1"></script>
-  <script src="/app.js?v=20261130-1"></script>
+  <script src="/shared/protocol.js?v=20261130-2"></script>
+  <script src="/identity.js?v=20261130-2"></script>
+  <script src="/app.js?v=20261130-2"></script>
 </body>
 </html>

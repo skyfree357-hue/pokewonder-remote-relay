@@ -7,7 +7,11 @@
   const status = document.querySelector('#status');
   const notice = document.querySelector('#notice');
   const video = document.querySelector('#game-video');
+  const videoShell = document.querySelector('#video-shell');
   const latency = document.querySelector('#latency');
+  const textPanel = document.querySelector('#text-panel');
+  const zoomButton = document.querySelector('#zoom-view');
+  const panButton = document.querySelector('#pan-view');
   let socket = null;
   let keys = null;
   let binding = null;
@@ -27,8 +31,15 @@
   let pairingMode = false;
   let hiddenAt = 0;
   let wakeTimer = null;
+  let lastRecoveryAt = 0;
+  let peerRecoveryTimer = null;
   let installPrompt = null;
   let videoGesture = null;
+  let viewScale = matchMedia('(orientation: portrait)').matches ? 2 : 1;
+  let panX = 0;
+  let panY = 0;
+  let panMode = false;
+  let panGesture = null;
 
   function readPairingIntent() {
     const params = new URLSearchParams(location.hash.slice(1));
@@ -182,13 +193,19 @@
   async function createPeer() {
     closePeer();
     peer = new RTCPeerConnection({ iceServers, bundlePolicy: 'max-bundle' });
+    const activePeer = peer;
     peer.addEventListener('icecandidate', event => {
       if (event.candidate) sendSignal({ candidate: event.candidate.toJSON() }).catch(() => {});
     });
     peer.addEventListener('track', event => {
+      clearTimeout(peerRecoveryTimer);
       video.srcObject = event.streams[0] || new MediaStream([event.track]);
       video.play().catch(() => {});
+      event.track.addEventListener('ended', () => {
+        if (peer === activePeer) schedulePeerRecovery('畫面已中斷', 300);
+      });
       setStatus('online', '手機正在控制');
+      showNotice('', false);
     });
     peer.addEventListener('datachannel', event => {
       channel = event.channel;
@@ -196,14 +213,22 @@
       channel.addEventListener('close', releaseAll);
     });
     peer.addEventListener('connectionstatechange', () => {
-      if (['failed', 'disconnected', 'closed'].includes(peer?.connectionState)) {
+      if (peer !== activePeer) return;
+      if (activePeer.connectionState === 'connected') {
+        clearTimeout(peerRecoveryTimer);
+        setStatus('online', '手機正在控制');
+      } else if (activePeer.connectionState === 'failed') {
         setStatus('offline', '串流中斷');
-        showNotice('串流已中斷，可按「重建串流」重新嘗試。');
+        schedulePeerRecovery('正在自動重建畫面', 300);
+      } else if (activePeer.connectionState === 'disconnected') {
+        setStatus('offline', '串流暫停');
+        schedulePeerRecovery('正在自動重建畫面', 1600);
       }
     });
   }
 
   function closePeer() {
+    clearTimeout(peerRecoveryTimer);
     releaseAll();
     try { channel?.close(); } catch { /* ignore */ }
     try { peer?.close(); } catch { /* ignore */ }
@@ -329,14 +354,25 @@
     closePeer();
     session = null;
     pendingCandidates = [];
+    lastRecoveryAt = Date.now();
     setStatus('connecting', label);
     showNotice('', false);
     connect();
   }
 
   function recoverAfterWake() {
+    if (Date.now() - lastRecoveryAt < 4500) return;
     clearTimeout(wakeTimer);
-    wakeTimer = setTimeout(() => restartConnection('正在恢復畫面'), 120);
+    wakeTimer = setTimeout(() => {
+      if (!document.hidden && Date.now() - lastRecoveryAt >= 4500) restartConnection('正在恢復畫面');
+    }, 600);
+  }
+
+  function schedulePeerRecovery(label, delay) {
+    clearTimeout(peerRecoveryTimer);
+    peerRecoveryTimer = setTimeout(() => {
+      if (!document.hidden) restartConnection(label);
+    }, delay);
   }
 
   function beginFreshPairing() {
@@ -363,15 +399,57 @@
     }
   });
 
+  function clampPan() {
+    const maxX = videoShell.clientWidth * Math.max(0, viewScale - 1) / 2;
+    const maxY = videoShell.clientHeight * Math.max(0, viewScale - 1) / 2;
+    panX = Math.max(-maxX, Math.min(maxX, panX));
+    panY = Math.max(-maxY, Math.min(maxY, panY));
+  }
+
+  function applyViewTransform() {
+    clampPan();
+    videoShell.style.setProperty('--view-scale', String(viewScale));
+    videoShell.style.setProperty('--pan-x', `${panX}px`);
+    videoShell.style.setProperty('--pan-y', `${panY}px`);
+    zoomButton.textContent = `縮放 ${viewScale}×`;
+  }
+
+  function setViewScale(scale, reset = false) {
+    viewScale = scale;
+    if (reset || scale === 1) {
+      panX = 0;
+      panY = 0;
+    }
+    applyViewTransform();
+  }
+
+  function setPanMode(enabled) {
+    panMode = enabled;
+    panGesture = null;
+    videoShell.classList.toggle('pan-active', enabled);
+    panButton.setAttribute('aria-pressed', String(enabled));
+    panButton.textContent = enabled ? '移動中' : '移動畫面';
+  }
+
   video.addEventListener('pointerdown', event => {
     event.preventDefault();
     video.setPointerCapture?.(event.pointerId);
+    if (panMode) {
+      panGesture = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, panX, panY };
+      return;
+    }
     videoGesture = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
     sendCommand({ kind: 'pointer', phase: 'down', ...videoPoint(event), button: 0 });
   });
   video.addEventListener('pointermove', event => {
     if (!video.hasPointerCapture?.(event.pointerId)) return;
     event.preventDefault();
+    if (panMode && panGesture?.pointerId === event.pointerId) {
+      panX = panGesture.panX + event.clientX - panGesture.startX;
+      panY = panGesture.panY + event.clientY - panGesture.startY;
+      applyViewTransform();
+      return;
+    }
     if (videoGesture?.pointerId === event.pointerId
         && Math.hypot(event.clientX - videoGesture.startX, event.clientY - videoGesture.startY) > 8) {
       videoGesture.moved = true;
@@ -380,6 +458,10 @@
   });
   const finishPointer = (event, cancelled = false) => {
     event.preventDefault();
+    if (panMode) {
+      panGesture = null;
+      return;
+    }
     const point = videoPoint(event);
     sendCommand({ kind: 'pointer', phase: 'up', ...point, button: 0 });
     if (!cancelled && videoGesture?.pointerId === event.pointerId && !videoGesture.moved) {
@@ -393,11 +475,24 @@
   document.querySelector('#text-form').addEventListener('submit', event => {
     event.preventDefault();
     const input = document.querySelector('#text-input');
-    if (input.value && sendCommand({ kind: 'text', text: input.value })) input.value = '';
+    if (input.value && sendCommand({ kind: 'text', text: input.value })) {
+      input.value = '';
+      textPanel.hidden = true;
+    }
   });
+  document.querySelector('#text-toggle').addEventListener('click', () => {
+    textPanel.hidden = false;
+    requestAnimationFrame(() => document.querySelector('#text-input').focus());
+  });
+  document.querySelector('#close-text').addEventListener('click', () => { textPanel.hidden = true; });
+  zoomButton.addEventListener('click', () => {
+    const levels = [1, 1.5, 2, 2.5];
+    setViewScale(levels[(levels.indexOf(viewScale) + 1) % levels.length], true);
+  });
+  panButton.addEventListener('click', () => setPanMode(!panMode));
   document.querySelector('#addon-settings').addEventListener('click', () => sendCommand({ kind: 'addon', action: 'toggle-settings' }));
   document.querySelector('#reload-game').addEventListener('click', () => sendCommand({ kind: 'reload' }));
-  document.querySelector('#restart-stream').addEventListener('click', () => sendCommand({ kind: 'restart-stream' }));
+  document.querySelector('#restart-stream').addEventListener('click', () => restartConnection('正在手動重連'));
   document.querySelector('#fullscreen').addEventListener('click', () => document.querySelector('#video-shell').requestFullscreen?.());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
@@ -413,6 +508,8 @@
   });
   addEventListener('online', recoverAfterWake);
   addEventListener('hashchange', beginFreshPairing);
+  matchMedia('(orientation: portrait)').addEventListener('change', event => setViewScale(event.matches ? 2 : 1, true));
+  addEventListener('resize', applyViewTransform);
   addEventListener('pagehide', () => { releaseAll(); send({ type: 'phone-left' }); });
   addEventListener('beforeinstallprompt', event => {
     event.preventDefault();
@@ -432,6 +529,7 @@
       return;
     }
     readPairingIntent();
+    applyViewTransform();
     await prepareIdentity();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     connect();
