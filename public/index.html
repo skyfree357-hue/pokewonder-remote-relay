@@ -20,25 +20,19 @@
       <div id="latency">— ms</div>
       <button id="fullscreen" type="button">全螢幕</button>
     </section>
-    <section class="controls" aria-label="遊戲控制">
+    <section class="controls" aria-label="移動控制">
       <div class="dpad">
         <button data-code="ArrowUp" aria-label="上">▲</button>
         <button data-code="ArrowLeft" aria-label="左">◀</button>
         <button data-code="ArrowDown" aria-label="下">▼</button>
         <button data-code="ArrowRight" aria-label="右">▶</button>
       </div>
-      <div class="action-pad">
-        <button data-code="KeyA">A</button><button data-code="KeyB">B</button>
-        <button data-code="Space">空白</button><button data-code="KeyM">M</button>
-      </div>
-      <div class="skills">
-        <button data-code="Digit1">技能 1</button><button data-code="Digit2">技能 2</button>
-        <button data-code="Digit3">技能 3</button><button data-code="Digit4">技能 4</button>
-      </div>
+      <button class="interact" data-code="Space" aria-label="空白鍵或對話">空白／對話</button>
     </section>
     <section class="tools">
-      <form id="text-form"><input id="text-input" maxlength="280" autocomplete="off" placeholder="遊戲內文字輸入"><button>送出</button></form>
-      <div><button id="reload-game" type="button">重新整理遊戲</button><button id="restart-stream" type="button">重建串流</button><button id="install-pwa" type="button" hidden>加到主畫面</button></div>
+      <form id="text-form"><input id="text-input" maxlength="280" autocomplete="off" placeholder="聊天／搜尋／一般文字輸入"><button>送出</button></form>
+      <small>直接觸控畫面：輕點＝滑鼠左鍵，拖曳＝滑鼠拖曳。</small>
+      <div><button id="addon-settings" type="button">外掛設定</button><button id="reload-game" type="button">重新整理遊戲</button><button id="restart-stream" type="button">重建串流</button><button id="install-pwa" type="button" hidden>加到主畫面</button></div>
     </section>
   </main>
   <script src="/shared/protocol.js"></script>

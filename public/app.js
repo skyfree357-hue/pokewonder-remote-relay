@@ -24,6 +24,7 @@
   let pingTimer = null;
   let reconnectTimer = null;
   let installPrompt = null;
+  let videoGesture = null;
 
   function setStatus(state, label) {
     status.dataset.state = state;
@@ -292,25 +293,36 @@
   video.addEventListener('pointerdown', event => {
     event.preventDefault();
     video.setPointerCapture?.(event.pointerId);
+    videoGesture = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
     sendCommand({ kind: 'pointer', phase: 'down', ...videoPoint(event), button: 0 });
   });
   video.addEventListener('pointermove', event => {
     if (!video.hasPointerCapture?.(event.pointerId)) return;
     event.preventDefault();
+    if (videoGesture?.pointerId === event.pointerId
+        && Math.hypot(event.clientX - videoGesture.startX, event.clientY - videoGesture.startY) > 8) {
+      videoGesture.moved = true;
+    }
     sendCommand({ kind: 'pointer', phase: 'move', ...videoPoint(event), button: 0 });
   });
-  const finishPointer = event => {
+  const finishPointer = (event, cancelled = false) => {
     event.preventDefault();
-    sendCommand({ kind: 'pointer', phase: 'up', ...videoPoint(event), button: 0 });
+    const point = videoPoint(event);
+    sendCommand({ kind: 'pointer', phase: 'up', ...point, button: 0 });
+    if (!cancelled && videoGesture?.pointerId === event.pointerId && !videoGesture.moved) {
+      sendCommand({ kind: 'pointer', phase: 'click', ...point, button: 0 });
+    }
+    videoGesture = null;
   };
-  video.addEventListener('pointerup', finishPointer);
-  video.addEventListener('pointercancel', finishPointer);
+  video.addEventListener('pointerup', event => finishPointer(event));
+  video.addEventListener('pointercancel', event => finishPointer(event, true));
 
   document.querySelector('#text-form').addEventListener('submit', event => {
     event.preventDefault();
     const input = document.querySelector('#text-input');
     if (input.value && sendCommand({ kind: 'text', text: input.value })) input.value = '';
   });
+  document.querySelector('#addon-settings').addEventListener('click', () => sendCommand({ kind: 'addon', action: 'toggle-settings' }));
   document.querySelector('#reload-game').addEventListener('click', () => sendCommand({ kind: 'reload' }));
   document.querySelector('#restart-stream').addEventListener('click', () => sendCommand({ kind: 'restart-stream' }));
   document.querySelector('#fullscreen').addEventListener('click', () => document.querySelector('#video-shell').requestFullscreen?.());
