@@ -1,9 +1,9 @@
 'use strict';
 
-const CACHE = 'pwhd-remote-v6';
+const CACHE = 'pwhd-remote-v7';
 const ASSETS = [
-  '/app.css?v=20261130-2', '/app.js?v=20261130-2', '/identity.js?v=20261130-2',
-  '/shared/protocol.js?v=20261130-2', '/remote-icon.svg', '/manifest.webmanifest'
+  '/app.css?v=20261130-3', '/app.js?v=20261130-3', '/identity.js?v=20261130-3',
+  '/shared/protocol.js?v=20261130-3', '/remote-icon.svg', '/manifest.webmanifest'
 ];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))));
 self.addEventListener('activate', event => event.waitUntil(Promise.all([
