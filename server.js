@@ -39,7 +39,7 @@ function sendFile(response, root, relative) {
       return;
     }
     response.setHeader('Content-Type', MIME[path.extname(file)] || 'application/octet-stream');
-    response.setHeader('Cache-Control', path.extname(file) === '.html' ? 'no-store' : 'public, max-age=3600');
+    response.setHeader('Cache-Control', path.extname(file) === '.html' ? 'no-store' : 'public, max-age=0, must-revalidate');
     response.writeHead(200);
     fs.createReadStream(file).pipe(response);
   });
