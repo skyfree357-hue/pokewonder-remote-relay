@@ -491,6 +491,16 @@
   });
   panButton.addEventListener('click', () => setPanMode(!panMode));
   document.querySelector('#addon-settings').addEventListener('click', () => sendCommand({ kind: 'addon', action: 'toggle-settings' }));
+  function sendQuickAction(button, action) {
+    if (!sendCommand({ kind: 'addon', action })) {
+      showNotice('遠端畫面尚未連線，請稍後再試。');
+      return;
+    }
+    button.dataset.sent = 'true';
+    setTimeout(() => { delete button.dataset.sent; }, 280);
+  }
+  document.querySelector('#auto-toggle').addEventListener('click', event => sendQuickAction(event.currentTarget, 'toggle-auto'));
+  document.querySelector('#throw-ball').addEventListener('click', event => sendQuickAction(event.currentTarget, 'throw-locked-ball'));
   document.querySelector('#reload-game').addEventListener('click', () => sendCommand({ kind: 'reload' }));
   document.querySelector('#restart-stream').addEventListener('click', () => restartConnection('正在手動重連'));
   document.querySelector('#fullscreen').addEventListener('click', () => document.querySelector('#video-shell').requestFullscreen?.());
