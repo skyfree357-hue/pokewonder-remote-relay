@@ -23,6 +23,9 @@
   let heldCodes = new Set();
   let pingTimer = null;
   let reconnectTimer = null;
+  let pairRetryTimer = null;
+  let pendingPairRequest = null;
+  let pairingMode = Boolean(pairSecret && Date.now() <= pairExpiresAt);
   let installPrompt = null;
   let videoGesture = null;
 
@@ -48,23 +51,35 @@
   }
 
   async function pair() {
-    if (!pairSecret || Date.now() > pairExpiresAt) {
+    if (!pairingMode || !pairSecret || Date.now() > pairExpiresAt) {
+      pairingMode = false;
+      clearTimeout(pairRetryTimer);
       showNotice('這支手機尚未配對，或 QR Code 已過期。請回到家中電腦重新產生配對碼。');
       return;
     }
-    const deviceId = binding?.deviceId || P.randomToken(18);
-    const body = {
-      type: 'pair-request', publicId, deviceId,
-      label: `${navigator.platform || '手機'} · ${/iPhone|iPad/i.test(navigator.userAgent) ? 'Safari' : 'Chrome'}`.slice(0, 60),
-      publicKey: await P.exportPublicKey(keys.publicKey),
-      nonce: P.randomToken(24), expiresAt: pairExpiresAt
-    };
-    send({ ...body, proof: await P.hmac(pairSecret, body) });
+    if (!pendingPairRequest) {
+      const deviceId = binding?.deviceId || P.randomToken(18);
+      const body = {
+        type: 'pair-request', publicId, deviceId,
+        label: `${navigator.platform || '手機'} · ${/iPhone|iPad/i.test(navigator.userAgent) ? 'Safari' : 'Chrome'}`.slice(0, 60),
+        publicKey: await P.exportPublicKey(keys.publicKey),
+        nonce: P.randomToken(24), expiresAt: pairExpiresAt
+      };
+      pendingPairRequest = { ...body, proof: await P.hmac(pairSecret, body) };
+    }
+    send(pendingPairRequest);
     setStatus('pairing', '等待電腦確認');
     showNotice('配對申請已送出，請在家中電腦的外掛或遊戲畫面按「允許」。');
+    clearTimeout(pairRetryTimer);
+    pairRetryTimer = setTimeout(() => pair().catch(error => showNotice(error.message)), 2500);
   }
 
   async function authenticate() {
+    // 從新 QR Code 進入時，配對意圖必須優先於手機中殘留的舊憑證。
+    if (pairingMode) {
+      await pair();
+      return;
+    }
     if (!binding) {
       await pair();
       return;
@@ -79,7 +94,7 @@
   }
 
   async function handlePairApproved(message) {
-    if (!pairSecret || !message.deviceId) return;
+    if (!pairingMode || !pairSecret || !message.deviceId) return;
     const body = {
       type: 'pair-approved', publicId, deviceId: message.deviceId,
       desktopPublicKey: message.desktopPublicKey, pairedAt: message.pairedAt
@@ -92,6 +107,9 @@
       pairedAt: message.pairedAt
     };
     await I.setBinding(publicId, binding);
+    pairingMode = false;
+    pendingPairRequest = null;
+    clearTimeout(pairRetryTimer);
     history.replaceState(null, '', location.pathname);
     showNotice('配對完成，正在建立安全工作階段。');
     await authenticate();
