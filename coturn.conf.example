@@ -1,0 +1,14 @@
+listening-port=3478
+tls-listening-port=5349
+fingerprint
+use-auth-secret
+static-auth-secret=REPLACE_WITH_THE_SAME_TURN_SECRET
+realm=turn.example.com
+total-quota=1200
+stale-nonce=600
+no-multicast-peers
+no-loopback-peers
+no-cli
+# 正式環境請設定 TLS 憑證：
+# cert=/etc/letsencrypt/live/turn.example.com/fullchain.pem
+# pkey=/etc/letsencrypt/live/turn.example.com/privkey.pem

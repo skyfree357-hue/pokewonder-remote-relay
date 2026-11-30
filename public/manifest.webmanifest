@@ -1,0 +1,11 @@
+{
+  "name": "Pokémon Wonderful 遠端控制",
+  "short_name": "PW 遠端",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#071226",
+  "theme_color": "#071226",
+  "icons": [
+    { "src": "/remote-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,22 @@
+services:
+  remote:
+    build: .
+    restart: unless-stopped
+    environment:
+      PORT: 8787
+      PUBLIC_ORIGIN: https://remote.example.com
+      TURN_URLS: turn:turn.example.com:3478?transport=udp,turns:turn.example.com:5349?transport=tcp
+      TURN_SECRET: ${TURN_SECRET}
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      - remote
+volumes:
+  caddy_data:
