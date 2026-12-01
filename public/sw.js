@@ -1,8 +1,8 @@
 'use strict';
 
-const CACHE = 'pwhd-remote-v11';
+const CACHE = 'pwhd-remote-v12';
 const ASSETS = [
-  '/app.css?v=20261201-4', '/app.js?v=20261201-4', '/identity.js?v=20261201-1',
+  '/app.css?v=20261201-5', '/app.js?v=20261201-5', '/identity.js?v=20261201-1',
   '/shared/protocol.js?v=20261201-1', '/remote-icon.svg', '/manifest.webmanifest'
 ];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))));

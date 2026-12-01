@@ -497,11 +497,17 @@
   document.addEventListener('selectstart', event => {
     if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target?.isContentEditable)) event.preventDefault();
   });
+  document.addEventListener('selectionchange', () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement || active?.isContentEditable) return;
+    const selection = window.getSelection?.();
+    if (selection && selection.rangeCount) selection.removeAllRanges();
+  });
   document.addEventListener('contextmenu', event => {
-    if (videoShell.contains(event.target)) event.preventDefault();
+    if (document.getElementById('app')?.contains(event.target)) event.preventDefault();
   });
   document.addEventListener('dragstart', event => {
-    if (videoShell.contains(event.target)) event.preventDefault();
+    if (document.getElementById('app')?.contains(event.target)) event.preventDefault();
   });
 
   function clampPan() {
