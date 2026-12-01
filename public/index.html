@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071226">
   <title>Pokémon Wonderful 遠端控制</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="/app.css?v=20261201-3">
+  <link rel="stylesheet" href="/app.css?v=20261201-4">
 </head>
 <body>
   <main id="app">
@@ -27,10 +27,10 @@
         <button id="fullscreen" type="button">全螢幕</button>
       </div>
       <nav class="game-shortcuts team-shortcuts" aria-label="寶可夢隊伍與背包">
-        <button data-code="Digit5" title="切換隊伍第 1 隻">隊伍 1</button>
-        <button data-code="Digit6" title="切換隊伍第 2 隻">隊伍 2</button>
-        <button data-code="Digit7" title="切換隊伍第 3 隻">隊伍 3</button>
-        <button data-code="Digit8" title="切換隊伍第 4 隻">隊伍 4</button>
+        <button class="team-choice" data-code="Digit5" data-team-index="0" title="切換隊伍第 1 隻"><small>1</small><strong>隊伍 1</strong></button>
+        <button class="team-choice" data-code="Digit6" data-team-index="1" title="切換隊伍第 2 隻"><small>2</small><strong>隊伍 2</strong></button>
+        <button class="team-choice" data-code="Digit7" data-team-index="2" title="切換隊伍第 3 隻"><small>3</small><strong>隊伍 3</strong></button>
+        <button class="team-choice" data-code="Digit8" data-team-index="3" title="切換隊伍第 4 隻"><small>4</small><strong>隊伍 4</strong></button>
         <button class="bag-shortcut" data-ui-action="open-bag">背包</button>
       </nav>
       <nav class="game-shortcuts menu-shortcuts" aria-label="遊戲主選單">
@@ -48,6 +48,7 @@
           <button data-code="ArrowRight" aria-label="右">▶</button>
         </div>
         <div class="quick-actions" aria-label="遊戲快捷操作">
+          <button id="run-button" data-code="ShiftLeft" aria-label="按住跑步">跑步</button>
           <button id="auto-toggle" type="button">AUTO</button>
           <button id="throw-ball" type="button">丟球</button>
         </div>
@@ -62,6 +63,6 @@
   </main>
   <script src="/shared/protocol.js?v=20261201-1"></script>
   <script src="/identity.js?v=20261201-1"></script>
-  <script src="/app.js?v=20261201-3"></script>
+  <script src="/app.js?v=20261201-4"></script>
 </body>
 </html>

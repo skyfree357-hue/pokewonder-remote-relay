@@ -1,8 +1,9 @@
 :root { color-scheme: dark; font-family: system-ui, "Noto Sans TC", sans-serif; background: #071226; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #071226; color: #edf5ff; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #071226; color: #edf5ff; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 button, input { font: inherit; }
 button { touch-action: none; user-select: none; }
+input, textarea, [contenteditable="true"] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 #app { position: relative; width: 100%; height: 100dvh; display: flex; flex-direction: column; gap: 4px; padding: max(4px, env(safe-area-inset-top)) max(4px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); }
 header { flex: 0 0 auto; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
 header div:first-child { display: grid; }
@@ -30,6 +31,10 @@ header strong { font-size: 16px; }
 .game-shortcuts button:active, .game-shortcuts button[data-sent="true"] { color: #06192d; background: #83c9ff; transform: translateY(1px); }
 .team-shortcuts { top: var(--team-y); }
 .team-shortcuts .bag-shortcut { min-width: 58px; color: #ffe892; border-color: rgba(255,221,103,.74); }
+.team-choice { width: min(17vw, 78px); min-width: 49px; display: grid; place-items: center; line-height: 1.05; overflow: hidden; }
+.team-choice small { color: #85c7ff; font-size: 8px; font-weight: 900; }
+.team-choice strong { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
+.team-choice:disabled { opacity: .48; filter: grayscale(.7); }
 .menu-shortcuts { bottom: var(--menu-bottom); }
 .controls { position: absolute; z-index: 5; left: 9px; right: 9px; bottom: max(9px, env(safe-area-inset-bottom)); display: flex; align-items: flex-end; justify-content: space-between; pointer-events: none; }
 .dpad, .quick-actions, .interact { pointer-events: auto; }
@@ -43,6 +48,7 @@ header strong { font-size: 16px; }
 .quick-actions { display: flex; gap: 5px; align-items: flex-end; }
 .quick-actions button { min-width: 48px; height: 42px; padding: 4px 7px; font-size: 11px; }
 #auto-toggle { color: #ffe56f; }
+#run-button { color: #aee7ff; border-color: rgba(102,205,255,.72); }
 #throw-ball { color: #ffd1d1; border-color: rgba(255,137,137,.72); }
 .interact { width: 58px; height: 58px; padding: 3px; font-size: 12px; border-radius: 50%; }
 .text-panel { position: fixed; z-index: 30; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); display: grid; gap: 9px; padding: 12px; border: 1px solid #45658f; border-radius: 14px; background: rgba(7,18,38,.97); box-shadow: 0 12px 34px rgba(0,0,0,.55); }

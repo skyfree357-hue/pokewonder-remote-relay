@@ -102,6 +102,26 @@
     syncEncounterAlert();
   }
 
+  function setPartyState(packet) {
+    const choices = Array.isArray(packet?.choices) ? packet.choices.slice(0, 4) : [];
+    document.querySelectorAll('[data-team-index]').forEach(button => {
+      const index = Number(button.dataset.teamIndex);
+      const pokemon = choices[index];
+      const name = String(pokemon?.name || '').trim().slice(0, 24);
+      const level = Math.max(0, Math.floor(Number(pokemon?.level) || 0));
+      const label = button.querySelector('strong');
+      if (!name) {
+        label.textContent = `隊伍 ${index + 1}`;
+        button.disabled = choices.length > 0;
+        button.title = `隊伍第 ${index + 1} 格目前沒有可切換的寶可夢`;
+        return;
+      }
+      label.textContent = name;
+      button.disabled = false;
+      button.title = `切換成 ${name}${level ? ` Lv${level}` : ''}`;
+    });
+  }
+
   function unlockEncounterAudio() {
     const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (!AudioContextClass) return;
@@ -283,6 +303,7 @@
       channel.addEventListener('message', channelEvent => {
         const packet = P.parseMessage(channelEvent.data);
         if (packet?.type === 'encounter-alert') setEncounterAlert(packet.kind, packet.volume);
+        else if (packet?.type === 'party-state') setPartyState(packet);
       });
     });
     peer.addEventListener('connectionstatechange', () => {
@@ -459,7 +480,7 @@
 
   document.querySelectorAll('[data-code]').forEach(button => {
     const code = button.dataset.code;
-    const hold = code.startsWith('Arrow');
+    const hold = code.startsWith('Arrow') || code === 'ShiftLeft';
     button.addEventListener('pointerdown', event => {
       event.preventDefault();
       button.setPointerCapture?.(event.pointerId);
@@ -473,6 +494,15 @@
     }
   });
   document.addEventListener('pointerdown', unlockEncounterAudio, { capture: true });
+  document.addEventListener('selectstart', event => {
+    if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement || event.target?.isContentEditable)) event.preventDefault();
+  });
+  document.addEventListener('contextmenu', event => {
+    if (videoShell.contains(event.target)) event.preventDefault();
+  });
+  document.addEventListener('dragstart', event => {
+    if (videoShell.contains(event.target)) event.preventDefault();
+  });
 
   function clampPan() {
     const maxX = videoShell.clientWidth * Math.max(0, viewScale - 1) / 2;
