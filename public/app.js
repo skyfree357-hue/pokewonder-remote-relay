@@ -40,6 +40,72 @@
   let panY = 0;
   let panMode = false;
   let panGesture = null;
+  let encounterAudioContext = null;
+  let encounterAlertSource = null;
+  let encounterAlertGain = null;
+  let encounterAlertKind = '';
+  let encounterAlertVolume = 0;
+
+  function encounterAlertBuffer(context, kind) {
+    const shinyNotes = [[880, 0, 0.1], [1175, 0.11, 0.1], [1568, 0.22, 0.2]];
+    const legendNotes = [[392, 0, 0.17], [523, 0.2, 0.17], [784, 0.4, 0.2], [1047, 0.63, 0.34]];
+    const notes = kind === 'shiny' ? shinyNotes : kind === 'both'
+      ? [...legendNotes, ...shinyNotes.map(([frequency, offset, duration]) => [frequency, offset + 1.02, duration])]
+      : legendNotes;
+    const duration = kind === 'shiny' ? 0.46 : kind === 'both' ? 1.5 : 1.02;
+    const length = Math.max(1, Math.ceil(context.sampleRate * duration));
+    const buffer = context.createBuffer(1, length, context.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (const [frequency, offset, noteDuration] of notes) {
+      const start = Math.max(0, Math.floor(offset * context.sampleRate));
+      const end = Math.min(length, Math.ceil((offset + noteDuration) * context.sampleRate));
+      const fade = Math.max(1, Math.floor(context.sampleRate * 0.012));
+      for (let sample = start; sample < end; sample += 1) {
+        const local = sample - start;
+        const envelope = Math.min(1, local / fade, (end - sample) / fade);
+        const time = local / context.sampleRate;
+        data[sample] += (Math.sin(2 * Math.PI * frequency * time)
+          + Math.sin(2 * Math.PI * frequency * 2 * time) * 0.16) * envelope * 0.68;
+      }
+    }
+    return buffer;
+  }
+
+  function stopEncounterAlert() {
+    try { encounterAlertSource?.stop(); } catch { /* already stopped */ }
+    encounterAlertSource?.disconnect();
+    encounterAlertGain?.disconnect();
+    encounterAlertSource = null;
+    encounterAlertGain = null;
+  }
+
+  function syncEncounterAlert() {
+    stopEncounterAlert();
+    if (!encounterAlertKind || !(encounterAlertVolume > 0) || encounterAudioContext?.state !== 'running') return;
+    const source = encounterAudioContext.createBufferSource();
+    const gain = encounterAudioContext.createGain();
+    source.buffer = encounterAlertBuffer(encounterAudioContext, encounterAlertKind);
+    source.loop = true;
+    gain.gain.value = encounterAlertVolume * 0.26;
+    source.connect(gain).connect(encounterAudioContext.destination);
+    source.start();
+    encounterAlertSource = source;
+    encounterAlertGain = gain;
+  }
+
+  function setEncounterAlert(kind, volume) {
+    encounterAlertKind = ['shiny', 'legend', 'both'].includes(kind) ? kind : '';
+    encounterAlertVolume = Math.min(1, Math.max(0, Number(volume) || 0));
+    syncEncounterAlert();
+  }
+
+  function unlockEncounterAudio() {
+    const AudioContextClass = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!AudioContextClass) return;
+    encounterAudioContext ||= new AudioContextClass();
+    const ready = encounterAudioContext.state === 'suspended' ? encounterAudioContext.resume() : Promise.resolve();
+    ready.then(syncEncounterAlert).catch(() => {});
+  }
 
   function readPairingIntent() {
     const params = new URLSearchParams(location.hash.slice(1));
@@ -211,6 +277,10 @@
       channel = event.channel;
       channel.addEventListener('open', () => setStatus('online', '手機正在控制'));
       channel.addEventListener('close', releaseAll);
+      channel.addEventListener('message', channelEvent => {
+        const packet = P.parseMessage(channelEvent.data);
+        if (packet?.type === 'encounter-alert') setEncounterAlert(packet.kind, packet.volume);
+      });
     });
     peer.addEventListener('connectionstatechange', () => {
       if (peer !== activePeer) return;
@@ -234,6 +304,7 @@
     try { peer?.close(); } catch { /* ignore */ }
     channel = null;
     peer = null;
+    setEncounterAlert('', 0);
     if (video.srcObject) video.srcObject = null;
   }
 
@@ -398,6 +469,7 @@
       button.addEventListener('lostpointercapture', () => keyUp(code));
     }
   });
+  document.addEventListener('pointerdown', unlockEncounterAudio, { capture: true });
 
   function clampPan() {
     const maxX = videoShell.clientWidth * Math.max(0, viewScale - 1) / 2;
@@ -491,16 +563,16 @@
   });
   panButton.addEventListener('click', () => setPanMode(!panMode));
   document.querySelector('#addon-settings').addEventListener('click', () => sendCommand({ kind: 'addon', action: 'toggle-settings' }));
-  function sendQuickAction(button, action) {
-    if (!sendCommand({ kind: 'addon', action })) {
+  function sendQuickKey(button, code) {
+    if (!sendCommand({ kind: 'key', code, phase: 'press' })) {
       showNotice('遠端畫面尚未連線，請稍後再試。');
       return;
     }
     button.dataset.sent = 'true';
     setTimeout(() => { delete button.dataset.sent; }, 280);
   }
-  document.querySelector('#auto-toggle').addEventListener('click', event => sendQuickAction(event.currentTarget, 'toggle-auto'));
-  document.querySelector('#throw-ball').addEventListener('click', event => sendQuickAction(event.currentTarget, 'throw-locked-ball'));
+  document.querySelector('#auto-toggle').addEventListener('click', event => sendQuickKey(event.currentTarget, 'KeyV'));
+  document.querySelector('#throw-ball').addEventListener('click', event => sendQuickKey(event.currentTarget, 'KeyB'));
   document.querySelector('#reload-game').addEventListener('click', () => sendCommand({ kind: 'reload' }));
   document.querySelector('#restart-stream').addEventListener('click', () => restartConnection('正在手動重連'));
   document.querySelector('#fullscreen').addEventListener('click', () => document.querySelector('#video-shell').requestFullscreen?.());
