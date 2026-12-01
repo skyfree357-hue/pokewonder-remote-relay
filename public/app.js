@@ -12,6 +12,7 @@
   const textPanel = document.querySelector('#text-panel');
   const zoomButton = document.querySelector('#zoom-view');
   const panButton = document.querySelector('#pan-view');
+  const mouseButton = document.querySelector('#mouse-view');
   let socket = null;
   let keys = null;
   let binding = null;
@@ -40,6 +41,8 @@
   let panY = 0;
   let panMode = false;
   let panGesture = null;
+  let mouseMode = false;
+  let mouseGesture = null;
   let encounterAudioContext = null;
   let encounterAlertSource = null;
   let encounterAlertGain = null;
@@ -484,6 +487,19 @@
     videoShell.style.setProperty('--pan-x', `${panX}px`);
     videoShell.style.setProperty('--pan-y', `${panY}px`);
     zoomButton.textContent = `縮放 ${viewScale}×`;
+    syncShortcutPositions();
+  }
+
+  function syncShortcutPositions() {
+    const shellWidth = videoShell.clientWidth || 1;
+    const shellHeight = videoShell.clientHeight || 1;
+    const ratio = (video.videoWidth || 16) / (video.videoHeight || 9);
+    const shellRatio = shellWidth / shellHeight;
+    const baseHeight = ratio > shellRatio ? shellWidth / ratio : shellHeight;
+    const letterbox = Math.max(0, (shellHeight - baseHeight * viewScale) / 2);
+    const shortcutOffset = Math.max(45, Math.round(letterbox - 42));
+    videoShell.style.setProperty('--team-y', `${shortcutOffset}px`);
+    videoShell.style.setProperty('--menu-bottom', `${Math.max(76, shortcutOffset)}px`);
   }
 
   function setViewScale(scale, reset = false) {
@@ -498,9 +514,25 @@
   function setPanMode(enabled) {
     panMode = enabled;
     panGesture = null;
+    if (enabled) setMouseMode(false);
     videoShell.classList.toggle('pan-active', enabled);
     panButton.setAttribute('aria-pressed', String(enabled));
     panButton.textContent = enabled ? '移動中' : '移動畫面';
+  }
+
+  function setMouseMode(enabled) {
+    mouseMode = enabled;
+    mouseGesture = null;
+    if (enabled && panMode) {
+      panMode = false;
+      panGesture = null;
+      videoShell.classList.remove('pan-active');
+      panButton.setAttribute('aria-pressed', 'false');
+      panButton.textContent = '移動畫面';
+    }
+    videoShell.classList.toggle('mouse-active', enabled);
+    mouseButton.setAttribute('aria-pressed', String(enabled));
+    mouseButton.textContent = enabled ? '滑鼠中' : '滑鼠';
   }
 
   video.addEventListener('pointerdown', event => {
@@ -508,6 +540,13 @@
     video.setPointerCapture?.(event.pointerId);
     if (panMode) {
       panGesture = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, panX, panY };
+      return;
+    }
+    if (mouseMode) {
+      mouseGesture = {
+        pointerId: event.pointerId, lastX: event.clientX, lastY: event.clientY,
+        distance: 0
+      };
       return;
     }
     videoGesture = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false };
@@ -522,6 +561,19 @@
       applyViewTransform();
       return;
     }
+    if (mouseMode && mouseGesture?.pointerId === event.pointerId) {
+      const rect = video.getBoundingClientRect();
+      const dx = event.clientX - mouseGesture.lastX;
+      const dy = event.clientY - mouseGesture.lastY;
+      mouseGesture.lastX = event.clientX;
+      mouseGesture.lastY = event.clientY;
+      mouseGesture.distance += Math.hypot(dx, dy);
+      if (dx || dy) sendCommand({
+        kind: 'pointer', phase: 'move-relative',
+        dx: dx / Math.max(1, rect.width), dy: dy / Math.max(1, rect.height), button: 0
+      });
+      return;
+    }
     if (videoGesture?.pointerId === event.pointerId
         && Math.hypot(event.clientX - videoGesture.startX, event.clientY - videoGesture.startY) > 8) {
       videoGesture.moved = true;
@@ -532,6 +584,13 @@
     event.preventDefault();
     if (panMode) {
       panGesture = null;
+      return;
+    }
+    if (mouseMode) {
+      if (!cancelled && mouseGesture?.pointerId === event.pointerId && mouseGesture.distance < 8) {
+        sendCommand({ kind: 'pointer', phase: 'click-current', button: 0 });
+      }
+      mouseGesture = null;
       return;
     }
     const point = videoPoint(event);
@@ -562,6 +621,7 @@
     setViewScale(levels[(levels.indexOf(viewScale) + 1) % levels.length], true);
   });
   panButton.addEventListener('click', () => setPanMode(!panMode));
+  mouseButton.addEventListener('click', () => setMouseMode(!mouseMode));
   document.querySelector('#addon-settings').addEventListener('click', () => sendCommand({ kind: 'addon', action: 'toggle-settings' }));
   function sendQuickKey(button, code) {
     if (!sendCommand({ kind: 'key', code, phase: 'press' })) {
@@ -573,6 +633,21 @@
   }
   document.querySelector('#auto-toggle').addEventListener('click', event => sendQuickKey(event.currentTarget, 'KeyV'));
   document.querySelector('#throw-ball').addEventListener('click', event => sendQuickKey(event.currentTarget, 'KeyB'));
+  function focusGameInterface() {
+    const portrait = matchMedia('(orientation: portrait)').matches;
+    setViewScale(portrait ? 2.5 : 1.5, true);
+  }
+  document.querySelectorAll('[data-ui-action]').forEach(button => {
+    button.addEventListener('click', () => {
+      if (!sendCommand({ kind: 'addon', action: button.dataset.uiAction })) {
+        showNotice('遠端畫面尚未連線，請稍後再試。');
+        return;
+      }
+      button.dataset.sent = 'true';
+      setTimeout(() => { delete button.dataset.sent; }, 280);
+      focusGameInterface();
+    });
+  });
   document.querySelector('#reload-game').addEventListener('click', () => sendCommand({ kind: 'reload' }));
   document.querySelector('#restart-stream').addEventListener('click', () => restartConnection('正在手動重連'));
   document.querySelector('#fullscreen').addEventListener('click', () => document.querySelector('#video-shell').requestFullscreen?.());
@@ -591,6 +666,7 @@
   addEventListener('online', recoverAfterWake);
   addEventListener('hashchange', beginFreshPairing);
   matchMedia('(orientation: portrait)').addEventListener('change', event => setViewScale(event.matches ? 2 : 1, true));
+  video.addEventListener('loadedmetadata', syncShortcutPositions);
   addEventListener('resize', applyViewTransform);
   addEventListener('pagehide', () => { releaseAll(); send({ type: 'phone-left' }); });
   addEventListener('beforeinstallprompt', event => {

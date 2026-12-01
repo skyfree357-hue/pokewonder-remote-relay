@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#071226">
   <title>Pokémon Wonderful 遠端控制</title>
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="/app.css?v=20261201-2">
+  <link rel="stylesheet" href="/app.css?v=20261201-3">
 </head>
 <body>
   <main id="app">
@@ -21,10 +21,25 @@
         <div id="latency">— ms</div>
         <button id="zoom-view" type="button">縮放 2×</button>
         <button id="pan-view" type="button">移動畫面</button>
+        <button id="mouse-view" type="button">滑鼠</button>
         <button id="text-toggle" type="button">文字</button>
         <button id="restart-stream" type="button">重連</button>
         <button id="fullscreen" type="button">全螢幕</button>
       </div>
+      <nav class="game-shortcuts team-shortcuts" aria-label="寶可夢隊伍與背包">
+        <button data-code="Digit5" title="切換隊伍第 1 隻">隊伍 1</button>
+        <button data-code="Digit6" title="切換隊伍第 2 隻">隊伍 2</button>
+        <button data-code="Digit7" title="切換隊伍第 3 隻">隊伍 3</button>
+        <button data-code="Digit8" title="切換隊伍第 4 隻">隊伍 4</button>
+        <button class="bag-shortcut" data-ui-action="open-bag">背包</button>
+      </nav>
+      <nav class="game-shortcuts menu-shortcuts" aria-label="遊戲主選單">
+        <button data-ui-action="open-market">市場</button>
+        <button data-ui-action="open-ranking">排行榜</button>
+        <button data-ui-action="open-battle">對戰</button>
+        <button data-ui-action="open-guild">公會</button>
+        <button data-ui-action="toggle-game-menu">選單</button>
+      </nav>
       <div class="controls" aria-label="移動控制">
         <div class="dpad">
           <button data-code="ArrowUp" aria-label="上">▲</button>
@@ -47,6 +62,6 @@
   </main>
   <script src="/shared/protocol.js?v=20261201-1"></script>
   <script src="/identity.js?v=20261201-1"></script>
-  <script src="/app.js?v=20261201-2"></script>
+  <script src="/app.js?v=20261201-3"></script>
 </body>
 </html>
