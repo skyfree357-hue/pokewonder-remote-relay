@@ -34,6 +34,8 @@
   let wakeTimer = null;
   let lastRecoveryAt = 0;
   let peerRecoveryTimer = null;
+  let videoPlaybackTimer = null;
+  let videoPlaybackRetries = 0;
   let installPrompt = null;
   let videoGesture = null;
   let viewScale = matchMedia('(orientation: portrait)').matches ? 2 : 1;
@@ -288,8 +290,7 @@
     });
     peer.addEventListener('track', event => {
       clearTimeout(peerRecoveryTimer);
-      video.srcObject = event.streams[0] || new MediaStream([event.track]);
-      video.play().catch(() => {});
+      attachRemoteVideo(event.streams[0] || new MediaStream([event.track]), activePeer);
       event.track.addEventListener('ended', () => {
         if (peer === activePeer) schedulePeerRecovery('畫面已中斷', 300);
       });
@@ -321,8 +322,42 @@
     });
   }
 
+  function attachRemoteVideo(stream, activePeer) {
+    clearTimeout(videoPlaybackTimer);
+    video.pause();
+    video.srcObject = null;
+    video.srcObject = stream;
+    video.muted = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    const play = () => video.play().catch(() => {});
+    video.addEventListener('loadedmetadata', play, { once: true });
+    video.addEventListener('canplay', play, { once: true });
+    requestAnimationFrame(play);
+    videoPlaybackTimer = setTimeout(() => {
+      if (peer !== activePeer || document.hidden || video.readyState >= 2 && video.videoWidth > 0) {
+        videoPlaybackRetries = 0;
+        return;
+      }
+      if (videoPlaybackRetries < 2 && sendCommand({ kind: 'restart-stream' })) {
+        videoPlaybackRetries += 1;
+        setStatus('connecting', '正在重新取得畫面');
+        showNotice('影像沒有有效畫格，正在要求電腦重新抓取遊戲分頁。');
+        videoPlaybackTimer = setTimeout(() => {
+          if (peer === activePeer && (video.readyState < 2 || !video.videoWidth)) {
+            restartConnection('正在重新建立影像連線');
+          }
+        }, 5000);
+        return;
+      }
+      videoPlaybackRetries = 0;
+      restartConnection('正在重新建立影像連線');
+    }, 4500);
+  }
+
   function closePeer() {
     clearTimeout(peerRecoveryTimer);
+    clearTimeout(videoPlaybackTimer);
     releaseAll();
     try { channel?.close(); } catch { /* ignore */ }
     try { peer?.close(); } catch { /* ignore */ }
@@ -685,7 +720,15 @@
     });
   });
   document.querySelector('#reload-game').addEventListener('click', () => sendCommand({ kind: 'reload' }));
-  document.querySelector('#restart-stream').addEventListener('click', () => restartConnection('正在手動重連'));
+  document.querySelector('#restart-stream').addEventListener('click', () => {
+    if (sendCommand({ kind: 'restart-stream' })) {
+      videoPlaybackRetries = 0;
+      setStatus('connecting', '正在重新取得畫面');
+      showNotice('已要求電腦重新抓取目前遊戲分頁。');
+      return;
+    }
+    restartConnection('正在手動重連');
+  });
   document.querySelector('#fullscreen').addEventListener('click', () => document.querySelector('#video-shell').requestFullscreen?.());
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
