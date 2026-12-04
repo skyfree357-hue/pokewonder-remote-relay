@@ -1,6 +1,6 @@
 {
   "name": "pokewonder-remote-signal",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Pokémon Wonderful 遠端控制的無狀態 WebRTC 訊號與手機 PWA 服務",
   "type": "commonjs",
